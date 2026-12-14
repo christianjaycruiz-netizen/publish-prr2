@@ -1,0 +1,60 @@
+
+
+select cron.unschedule(jobid)
+from cron.job
+where jobname = 'bslpi-process-reminders';
+
+select cron.schedule(
+  'bslpi-process-reminders',
+  '* *   $job$
+    select net.http_post(
+      url := (
+        select decrypted_secret
+        from vault.decrypted_secrets
+        where name = 'bslpi_project_url'
+      ) || '/functions/v1/process-reminders',
+      headers := jsonb_build_object(
+        'Content-Type', 'application/json',
+        'x-reminder-cron-secret', (
+          select decrypted_secret
+          from vault.decrypted_secrets
+          where name = 'bslpi_reminder_cron_secret'
+        )
+      ),
+      body := jsonb_build_object('scheduled_at', now()),
+      timeout_milliseconds := 55000
+    );
+  $job$
+);
+SELECT cron.schedule(
+  'bslpi-process-reminders',
+  '* * * * *',
+  $$
+  SELECT net.http_post(
+    url := (
+      SELECT decrypted_secret
+      FROM vault.decrypted_secrets
+      WHERE name = 'SUPABASE_URL'
+    ) || '/functions/v1/process-reminders',
+    headers := jsonb_build_object(
+      'Content-Type', 'application/json',
+      'x-reminder-cron-secret', (
+        SELECT decrypted_secret
+        FROM vault.decrypted_secrets
+        WHERE name = 'REMINDER_CRON_SECRET'
+      )
+    ),
+    body := '{}'::jsonb
+  );
+  $$
+);SELECT cron.schedule(
+  'bslpi-process-reminders',
+  '* * * * *',
+  $$
+  SELECT net.http_post(
+    url := (
+      SELECT decrypted_secret
+      FROM vault.decrypted_secrets
+      WHERE name = 'SUPABASE_URL'
+    ) || '/functions/v1/process-reminders',
+    he
